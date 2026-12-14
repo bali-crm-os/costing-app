@@ -2,63 +2,67 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14284f">
 <title>Product Costing</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f1f3f6;color:#14181f;font:15px/1.4 system-ui,sans-serif}
-main{max-width:520px;margin:0 auto;padding:12px 12px 180px;display:flex;flex-direction:column;gap:10px}
-nav{display:flex;gap:8px}
-button{min-height:44px;border:1px solid #1e4baf;border-radius:8px;background:#fff;color:#1e4baf;font:600 15px inherit;font-family:inherit;padding:0 14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#f1f3f6;color:#14181f;font:14px/1.3 system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;touch-action:pan-y}
+main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;width:100%;max-width:520px;margin:0 auto;padding:4px 8px;display:flex;flex-direction:column;gap:4px}
+main>*,section>*,#list>*{flex-shrink:0}
+nav{display:flex;gap:6px}
+#status{min-height:14px;line-height:14px}
+#roundAdj{width:96px}
+button{min-height:36px;border:1px solid #1e4baf;border-radius:8px;background:#fff;color:#1e4baf;font-family:inherit;font-size:14px;font-weight:600;padding:0 10px}
 button.on{background:#1e4baf;color:#fff}
 nav button{flex:1}
-#new{white-space:nowrap}
-.card{background:#fff;border:1px solid #d9dee5;border-radius:12px;padding:10px 12px}
-.row{display:flex;align-items:center;gap:8px}
+nav #close{flex:none;width:44px;font-size:18px}
+.card{background:#fff;border:1px solid #d9dee5;border-radius:10px;padding:1px 8px}
+.row{display:flex;align-items:center;gap:6px}
 .card.off{opacity:.5}
 .card.need{border:2px solid #b42318}
-.small input[type=number]{width:74px;padding:0 6px}
-.small+span+span+.small input[type=number]{width:92px}
-input[type=number][readonly]{background:#eef1f6}
-label.tick{flex:1;display:flex;align-items:center;gap:8px;font-weight:600;min-height:44px}
-input[type=checkbox]{width:22px;height:22px;accent-color:#1e4baf}
-input[type=number],input[type=text],input[type=search]{height:44px;border:1px solid #aab4c2;border-radius:8px;padding:0 10px;font:600 16px system-ui,sans-serif;width:110px;text-align:right;background:#fff;color:#14181f}
+label.tick{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-weight:600;min-height:36px;white-space:nowrap}
+input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#1e4baf}
+input[type=number],input[type=text],input[type=search]{height:34px;min-width:0;border:1px solid #aab4c2;border-radius:8px;padding:0 8px;font:600 16px system-ui,sans-serif;width:96px;text-align:right;background:#fff;color:#14181f}
 input[type=text],input[type=search]{width:100%;text-align:left}
-.pair{display:flex;align-items:flex-end;gap:8px}
-.pair label{flex:1;font-size:13px;min-width:0}
-.pair input[type=number]{width:100%}
-.pair span{height:44px;line-height:44px}
-#bar{position:fixed;left:0;right:0;bottom:0;background:#14284f;color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
-#bar div{max-width:520px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
-#bar #actions{gap:8px;margin-top:8px}
-#actions button{flex:1;background:#fff;color:#14284f;border-color:#fff;font-weight:700}
-#total{font-size:30px}
+input[type=number][readonly]{background:#eef1f6}
+.row input.s{width:52px;padding:0 4px}
+.row input.m{width:78px}
+.unit{font-size:12px;color:#4a5463}
+.amt{width:64px;text-align:right;white-space:nowrap}
+#bar{flex:none;background:#14284f;color:#fff;padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
+#bar>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+#total{font-size:28px;white-space:nowrap}
+#bar #actions{gap:8px;margin-top:6px}
+#actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#14284f;border-color:#fff;font-weight:700}
+#actions #wa{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
 #bar small{color:#c7d2ea}
-.muted{color:#4a5463;font-size:13px}
+.muted{color:#4a5463;font-size:12px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<nav><button id="tabCalc" class="on">Costing</button><button id="tabHist">History</button></nav>
-<section id="calc" style="display:flex;flex-direction:column;gap:10px">
-<input id="dno" type="text" placeholder="Design number" aria-label="Design number">
-<div class="row"><input id="name" type="text" placeholder="Product name" aria-label="Product name"><button id="new">+ New</button></div>
+<nav><button id="tabCalc" class="on">Costing</button><button id="tabHist">History</button><button id="close" aria-label="Close app">✕</button></nav>
+<section id="calc" style="display:flex;flex-direction:column;gap:4px">
+<div class="row"><input id="dno" type="text" placeholder="Design no." aria-label="Design number"><input id="name" type="text" placeholder="Product name" aria-label="Product name"><button id="new" style="flex:none">+ New</button></div>
 <div id="status" class="muted" role="status">Saves automatically as you type</div>
-<div id="rows" style="display:flex;flex-direction:column;gap:10px"></div>
+<div class="card"><div class="row"><strong style="flex:1;min-height:36px;display:flex;align-items:center">Casting weight</strong><input type="number" min="0" step="any" inputmode="decimal" data-f="wt" aria-label="Casting weight in grams"><span class="unit">grams</span></div></div>
+<div id="rows" style="display:flex;flex-direction:column;gap:4px"></div>
+<div class="card"><div class="row"><strong style="flex:1;min-height:36px;display:flex;align-items:center">Round off</strong><button id="sign" type="button" aria-label="Change plus or minus">+/−</button><input id="roundAdj" type="text" inputmode="decimal" data-f="roundAdj" aria-label="Round off"><span class="unit">₹</span></div></div>
 </section>
-<section id="hist" hidden style="display:flex;flex-direction:column;gap:10px">
+<section id="hist" hidden style="display:flex;flex-direction:column;gap:4px">
 <input id="search" type="search" placeholder="Search design number or name" aria-label="Search">
-<div id="list" style="display:flex;flex-direction:column;gap:10px"></div>
+<div id="list" style="display:flex;flex-direction:column;gap:4px"></div>
 <div class="row"><button id="export" style="flex:1">Take backup</button><button id="import" style="flex:1">Restore backup</button></div>
 <input id="file" type="file" accept=".json,application/json" hidden>
 </section>
 </main>
-<div id="bar"><div><span>Final Costing<br><small id="detail"></small></span><strong id="total"></strong></div><div id="actions"><button id="save">Save</button><button id="share">Share</button></div></div>
+<div id="bar"><div><span>Final Costing<br><small id="detail"></small></span><strong id="total"></strong></div><div id="actions"><button id="save">Save</button><button id="wa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 8c-1 1 0 3 2 5s4 3 5 2l.5-1.2-2.2-1.1-.9 1c-1.2-.5-2.4-1.7-2.9-2.9l1-.9L10.400 7.700z" fill="currentColor" stroke="none"/></svg>Send</button></div></div>
 <script src="calc.js"></script>
 <script src="app.js"></script>
 </body>
