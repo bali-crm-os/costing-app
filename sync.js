@@ -8,6 +8,23 @@ const api=(c,path,options={},accept='application/vnd.github+json')=>fetch('https
   {...options,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:accept}});
 const fail=res=>{throw new Error(res.status===401?'Token is wrong or expired':res.status===403?'Token has no write permission':res.status===404?'Repository not found for this token':'GitHub error '+res.status)};
 
+async function uploadPhotos(c){
+  for(const r of records){
+    if(!r.photo)continue;
+    const p=await photoGet(r.photo);if(!p||p.uploaded)continue;
+    const res=await api(c,'/contents/photos/'+r.photo+'.jpg',{method:'PUT',body:JSON.stringify({message:'Photo '+r.photo,content:p.data.split(',')[1]})});
+    // 422: the file is already there.
+    if(!res.ok&&res.status!==422)fail(res);
+    await photoPut(r.photo,{data:p.data,uploaded:true});
+  }
+}
+async function downloadPhoto(id){
+  const c=config();if(!c||!navigator.onLine)return null;
+  const res=await api(c,'/contents/photos/'+id+'.jpg',{},'application/vnd.github.raw+json');
+  if(!res.ok)return null;
+  const blob=new Blob([await res.arrayBuffer()],{type:'image/jpeg'});
+  return new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(blob)});
+}
 async function syncOnce(c){
   const info=await api(c,'');if(!info.ok)fail(info);
   if((await info.json()).private!==true)throw new Error('Repository is Public. Make it Private first');
@@ -26,6 +43,7 @@ async function syncOnce(c){
   records=[...byId.values()].filter(r=>!gone.has(r.id)).sort((a,b)=>b.updated-a.updated);
   localStorage.setItem(KEY,JSON.stringify(records));
   localStorage.setItem(GONE,JSON.stringify([...gone]));
+  await uploadPhotos(c);
   const body={message:'Costing backup '+new Date().toISOString(),content:toBase64(JSON.stringify({records,deleted:[...gone]}))};
   if(sha)body.sha=sha;
   return api(c,'/contents/'+FILE,{method:'PUT',body:JSON.stringify(body)});

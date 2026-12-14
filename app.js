@@ -65,7 +65,7 @@ function fill(){
   fields.forEach(f=>document.querySelector(`[data-f="${f}"]`).value=data[f]??'');
   items.forEach(([k])=>document.querySelector(`[data-on="${k}"]`).checked=data.on[k]);
   document.querySelector('[data-f="margin"]').readOnly=false;
-  paint();
+  paint();paintPhoto();
 }
 function keepScreen(){
   try{localStorage.setItem(SCREEN,JSON.stringify(data));return true}
@@ -113,41 +113,6 @@ function startNew(){
   keepScreen();
   fill();$('status').textContent='New costing';
 }
-// Share: draw the costing as a picture and hand it to the phone's share sheet.
-function picture(d){
-  const r=calculate(d), lines=[];
-  items.forEach(([k,label])=>{
-    if(!d.on[k]||k==='margin')return;
-    let note='',value=parseFloat(d[k])||0;
-    if(k==='cast'){note=`${d.wt} g × ₹${d.crate}/kg`;value=r.cast}
-    if(k==='plate'){note=`${d.wt} g × ₹${d.prate}/kg`;value=r.plating}
-    if(k==='stone'){note=`${d.count} × ₹${d.rate}`;value=r.stone}
-    lines.push([label,note,money(value)]);
-  });
-  lines.push(['Cost','',money(r.base)]);
-  lines.push(['Margin',String(d.mpct).trim()!==''?d.mpct+'%':'',money(r.margin)]);
-  if(Math.abs(r.round)>0.001)lines.push(['Round off','',(r.round<0?'- ':'+ ')+money(Math.abs(r.round))]);
-  const W=720,head=170,row=64,H=head+lines.length*row+170;
-  const c=document.createElement('canvas');c.width=W;c.height=H;
-  const x=c.getContext('2d');
-  const text=(t,px,py,size,color,align='left',weight=400,max)=>{x.font=`${weight} ${size}px system-ui,sans-serif`;x.fillStyle=color;x.textAlign=align;x.fillText(t,px,py,max)};
-  x.fillStyle='#fff';x.fillRect(0,0,W,H);
-  text('Design '+d.dno,40,70,44,'#14181f','left',700,640);
-  if(d.name)text(d.name,40,115,28,'#14181f','left',400,640);
-  text(new Date().toLocaleDateString('en-IN',{dateStyle:'medium'}),40,152,22,'#4a5463');
-  lines.forEach(([label,note,value],i)=>{
-    const y=head+i*row;
-    x.fillStyle='#d9dee5';x.fillRect(40,y,W-80,2);
-    text(label,40,y+42,28,'#14181f');
-    text(note,330,y+42,23,'#4a5463','left',400,200);
-    text(value,W-40,y+42,28,'#14181f','right',600);
-  });
-  const y=head+lines.length*row+30;
-  x.fillStyle='#14284f';x.fillRect(0,y,W,H-y);
-  text('Final Costing',40,y+85,32,'#fff','left',600);
-  text(money(r.total),W-40,y+92,60,'#fff','right',700);
-  return c.toDataURL('image/png');
-}
 // WhatsApp opens directly with the costing written as a message; the user picks the chat.
 function whatsapp(d){
   if(!ready(d))return;
@@ -162,15 +127,6 @@ function whatsapp(d){
   if(Math.abs(r.round)>0.001)out.push(`Round off: ${signed(r.round)}`);
   out.push(`*Final Costing: ${money(r.total)}*`);
   window.open('https://wa.me/?text='+encodeURIComponent(out.join('\n')),'_blank');
-}
-async function share(d){
-  if(!ready(d))return;
-  const url=picture(d), fileName='design-'+(d.dno.trim().replace(/[^\p{L}\p{M}\p{N}-]+/gu,'-'))+'.png';
-  const file=new File([Uint8Array.from(atob(url.split(',')[1]),ch=>ch.charCodeAt(0))],fileName,{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
-  }
-  const a=document.createElement('a');a.href=url;a.download=fileName;a.click();
 }
 // Complete means: design number, Margin ticked and every ticked item filled.
 function ready(d){
@@ -189,18 +145,69 @@ $('calc').addEventListener('change',e=>{
   const f=e.target.dataset.f;
   if((f==='count'||f==='rate')&&lowStoneRate(data))alert(STONE_ALERT);
 });
-// Camera: take a photo of the scale, then enter the figure while looking at it.
-$('camBtn').onclick=()=>$('cam').click();
-$('cam').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  URL.revokeObjectURL($('shotImg').src);$('shotImg').src=URL.createObjectURL(f);
-  $('shotWt').value='';$('shot').hidden=false;e.target.value='';
+// Product photos are kept in IndexedDB (localStorage is too small); a costing holds only the photo id.
+const photoDb=new Promise((ok,no)=>{const q=indexedDB.open('costing-photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const photoTx=(mode,run)=>photoDb.then(db=>new Promise((ok,no)=>{const t=db.transaction('p',mode),q=run(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)}));
+const photoGet=id=>photoTx('readonly',s=>s.get(id));
+const photoPut=(id,value)=>photoTx('readwrite',s=>s.put(value,id));
+// A photo saved on another device is downloaded from GitHub when first shown.
+async function photoData(id){
+  const have=await photoGet(id);if(have)return have.data;
+  if(typeof downloadPhoto!=='function')return null;
+  const data=await downloadPhoto(id);if(data)await photoPut(id,{data,uploaded:true});
+  return data;
+}
+function shrink(file){
+  return new Promise((ok,no)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{
+      const k=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.72));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('not an image'))};
+    img.src=url;
+  });
+}
+// Phone or tablet: the button opens the camera. Computer: it picks an image file.
+const touch=matchMedia('(pointer:coarse)').matches;
+if(!touch){
+  $('cam').removeAttribute('capture');
+  $('camBtn').setAttribute('aria-label','Upload product image');
+  $('camBtn').innerHTML='Upload';
+}
+const camIcon=$('camBtn').innerHTML;
+async function paintPhoto(){
+  const id=data.photo, pic=id?await photoData(id).catch(()=>null):null;
+  if(data.photo!==id)return;
+  if(pic){const img=new Image();img.alt='';img.src=pic;$('camBtn').replaceChildren(img)}else $('camBtn').innerHTML=camIcon;
+}
+let shown=null;
+async function view(record,editable){
+  const pic=record.photo?await photoData(record.photo).catch(()=>null):null;
+  if(!pic){alert(record.photo?'Photo is not on this device yet. Connect to the internet and try again.':'No photo for this costing');return}
+  shown={pic,record};$('shotImg').src=pic;$('shotRetake').hidden=$('shotRemove').hidden=!editable;$('shot').hidden=false;
+}
+$('camBtn').onclick=()=>data.photo?view(data,true):$('cam').click();
+$('cam').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    await photoPut(id,{data:await shrink(f),uploaded:false});
+    data.photo=id;save();paintPhoto();
+  }catch(err){alert('The photo could not be saved')}
 };
-$('shotCancel').onclick=()=>$('shot').hidden=true;
-$('shotOk').onclick=()=>{
-  const v=$('shotWt').value;
-  if(!(parseFloat(v)>0)){alert('Enter the weight shown on the scale');return}
-  data.wt=v;document.querySelector('[data-f="wt"]').value=v;$('shot').hidden=true;save();remember();
+$('shotClose').onclick=()=>$('shot').hidden=true;
+$('shotRetake').onclick=()=>{$('shot').hidden=true;$('cam').click()};
+$('shotRemove').onclick=()=>{if(!confirm('Remove this photo?'))return;delete data.photo;$('shot').hidden=true;save();paintPhoto()};
+$('shotShare').onclick=async()=>{
+  const {pic,record}=shown, name='design-'+((record.dno||'photo').trim().replace(/[^\p{L}\p{M}\p{N}-]+/gu,'-'))+'.jpg';
+  const file=new File([Uint8Array.from(atob(pic.split(',')[1]),ch=>ch.charCodeAt(0))],name,{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=pic;a.download=name;a.click();
 };
 $('new').onclick=()=>{if(!unsavedOk())return;startNew();$('name').focus()};
 // Save: store in history, then open a new screen.
@@ -231,16 +238,21 @@ function history_(){
   if(!found.length)$('list').textContent=listed.length?'Nothing found':'No costing saved yet';
   found.forEach(r=>{
     const card=document.createElement('div');card.className='card';
-    card.innerHTML='<div class="row"><div style="flex:1;min-width:0"><strong></strong><div class="muted"></div></div><strong></strong></div><div class="row" style="margin-top:8px"><button style="flex:1">Edit</button><button>Image</button><button>Delete</button></div>';
-    const [name,price]=card.querySelectorAll('strong'),[open,send,del]=card.querySelectorAll('button');
+    card.innerHTML='<div class="row"><div style="flex:1;min-width:0"><strong></strong><div class="muted"></div></div><strong></strong></div><div class="row" style="margin-top:8px"><button style="flex:1">Edit</button><button>Delete</button></div>';
+    const [name,price]=card.querySelectorAll('strong'),[open,del]=card.querySelectorAll('button');
     name.textContent=r.dno?'Design '+r.dno:'No design number';
     card.querySelector('.muted').style.whiteSpace='pre-line';
     card.querySelector('.muted').textContent=[r.name,r.on.cast&&r.wt?'Weight '+r.wt+' g':''].filter(Boolean).join(' · ')+'\n'+new Date(r.updated).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
     price.textContent=missing(r).length?'Incomplete':money(calculate(r).total);
     open.onclick=()=>{if(data.id!==r.id&&!unsavedOk())return;data=upgrade(copy(r));delete data.updated;data.saved=true;delete data.dirty;fill();keepScreen();show(false);$('status').textContent='Editing design '+(data.dno||'')};
-    send.onclick=()=>share(upgrade(copy(r)));
+    const thumb=document.createElement('button');thumb.className='thumb';thumb.type='button';
+    thumb.setAttribute('aria-label','Show photo');thumb.textContent=r.photo?'Photo':'No photo';thumb.disabled=!r.photo;
+    thumb.onclick=()=>view(r,false);
+    card.querySelector('.row').prepend(thumb);
+    if(r.photo)photoData(r.photo).then(pic=>{if(!pic)return;const img=new Image();img.alt='';img.src=pic;thumb.replaceChildren(img)}).catch(()=>{});
     del.onclick=()=>{
       if(!confirm('Delete this costing?'))return;
+      if(r.photo)photoTx('readwrite',s=>s.delete(r.photo)).catch(()=>{});
       records=records.filter(x=>x.id!==r.id);
       if(data.id===r.id){data=blank();fill()}
       store();forget(r.id);history_();
@@ -253,16 +265,21 @@ $('tabHist').onclick=()=>{show(true);if(typeof sync==='function')sync()};
 // Coming back to the app: fetch what the other devices saved.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof sync==='function')sync()});
 $('search').oninput=history_;
-$('export').onclick=()=>{
+$('export').onclick=async()=>{
+  const photos={};
+  for(const r of records)if(r.photo){const p=await photoData(r.photo).catch(()=>null);if(p)photos[r.photo]=p}
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(records)],{type:'application/json'}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({records,photos})],{type:'application/json'}));
   a.download='costing-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
 };
 $('import').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
   try{
-    const list=JSON.parse(await e.target.files[0].text());
+    const file=JSON.parse(await e.target.files[0].text());
+    const list=Array.isArray(file)?file:file.records;
     if(!Array.isArray(list)||!list.every(r=>r&&r.id&&r.on))throw 0;
+    for(const [id,pic] of Object.entries(file.photos||{}))
+      if(/^data:image\/jpeg;base64,/.test(pic)&&!await photoGet(id))await photoPut(id,{data:pic,uploaded:false});
     const byId=new Map(records.map(r=>[r.id,r]));
     list.map(upgrade).forEach(r=>{if(!byId.has(r.id)||byId.get(r.id).updated<r.updated)byId.set(r.id,r)});
     records=[...byId.values()].sort((a,b)=>b.updated-a.updated);
