@@ -219,8 +219,8 @@ $('save').onclick=()=>{
   if(!edited&&records.some(r=>r.id!==data.id&&r.saved&&(r.dno||'').trim()===number)&&!confirm('Design '+number+' is already in History. Save another entry?'))return;
   remember();
   data.saved=true;if(!commit())return;
-  if(typeof sync==='function')sync();
   startNew();$('status').textContent=(edited?'✓ Updated: ':'✓ Saved: ')+done;
+  if(typeof syncAfterSave==='function')syncAfterSave($('status').textContent);
   if(edited){$('search').value='';show(true)}
 };
 

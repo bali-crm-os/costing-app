@@ -3,6 +3,10 @@
 const GH='costing.github.v1', GONE='costing.deleted.v1', FILE='history.json';
 const config=()=>read(GH,null);
 const note=m=>{const el=$('ghState');if(el)el.textContent=m};
+// After Save, tell the user on the costing screen whether it reached GitHub.
+let justSaved='';
+const report=ok=>{if(!justSaved)return;if(!data.dirty)$('status').textContent=justSaved+(ok?' · Online ✓':' · Online pending');if(ok)justSaved=''};
+const syncAfterSave=message=>{justSaved=config()?message:'';sync()};
 const toBase64=s=>{const b=new TextEncoder().encode(s);let out='';for(let i=0;i<b.length;i+=0x8000)out+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(out)};
 const api=(c,path,options={},accept='application/vnd.github+json')=>fetch('https://api.github.com/repos/'+c.repo+path,
   {...options,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:accept}});
@@ -34,6 +38,8 @@ async function syncOnce(c){
     const meta=await res.json();sha=meta.sha;
     const raw=await api(c,'/contents/'+FILE,{},'application/vnd.github.raw+json');if(!raw.ok)fail(raw);
     remote=await raw.json();
+    remote.raw={records:remote.records,deleted:remote.deleted};
+    remote=JSON.parse(JSON.stringify(remote));
     if(!Array.isArray(remote.records))throw new Error('history.json on GitHub is not valid');
   }else if(res.status!==404)fail(res);
   // Merge: the newer copy of each entry wins; deleted entries stay deleted.
@@ -44,7 +50,10 @@ async function syncOnce(c){
   localStorage.setItem(KEY,JSON.stringify(records));
   localStorage.setItem(GONE,JSON.stringify([...gone]));
   await uploadPhotos(c);
-  const body={message:'Costing backup '+new Date().toISOString(),content:toBase64(JSON.stringify({records,deleted:[...gone]}))};
+  const next=JSON.stringify({records,deleted:[...gone]});
+  // Nothing new: don't write, so GitHub is not filled with identical commits.
+  if(sha&&next===JSON.stringify(remote.raw))return {ok:true};
+  const body={message:'Costing backup '+new Date().toISOString(),content:toBase64(next)};
   if(sha)body.sha=sha;
   return api(c,'/contents/'+FILE,{method:'PUT',body:JSON.stringify(body)});
 }
@@ -52,7 +61,7 @@ let queue=Promise.resolve();
 function sync(){
   const c=config();if(!c)return queue;
   queue=queue.then(async()=>{
-    if(!navigator.onLine){note('No internet. Will back up when online');return}
+    if(!navigator.onLine){note('No internet. Will back up when online');report(false);return}
     note('Backing up…');
     try{
       let res=await syncOnce(c);
@@ -60,7 +69,8 @@ function sync(){
       if(!res.ok)fail(res);
       note('✓ Backed up '+records.length+' entries · '+new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}));
       if(!$('hist').hidden)history_();
-    }catch(e){note('Backup failed: '+(e instanceof TypeError?'no connection to GitHub':e.message))}
+      report(true);
+    }catch(e){note('Backup failed: '+(e instanceof TypeError?'no connection to GitHub':e.message));report(false)}
   });
   return queue;
 }
@@ -78,4 +88,6 @@ $('ghSave').onclick=()=>{
 $('ghSync').onclick=sync;
 $('ghChange').onclick=()=>{if(confirm('Remove the GitHub token from this phone?')){localStorage.removeItem(GH);setupView()}};
 window.addEventListener('online',sync);
+// While the app is open, pick up what the other devices saved.
+setInterval(()=>{if(!document.hidden&&$('shot').hidden)sync()},60000);
 setupView();sync();
