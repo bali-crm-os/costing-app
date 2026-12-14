@@ -21,6 +21,8 @@ nav,.row{display:flex;align-items:center;gap:6px}
 nav button{flex:1}
 input[type=number],input[type=text],input[type=search]{width:100%;min-width:0;height:100%;max-height:46px;min-height:32px;margin:0;border:1px solid #aab4c2;border-radius:6px;padding:0 8px;font:600 16px system-ui,sans-serif;text-align:right;background:#fff;color:#14181f}
 input[type=search]{text-align:left;height:40px}
+input[type=password]{width:100%;height:40px;border:1px solid #aab4c2;border-radius:6px;padding:0 8px;font:16px system-ui,sans-serif}
+#ghRepo{height:40px}
 input[readonly]{background:#eef1f6!important}
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 76px;gap:6px}
 .top input[type=text]{height:40px;text-align:left}
@@ -50,6 +52,27 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#1e4baf}
 #actions #wa{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
 .muted{color:#4a5463;font-size:12px}
 [hidden]{display:none!important}
+#shot{position:fixed;inset:0;z-index:5;max-width:none;background:#14181f;color:#fff;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+#shot img{flex:1;min-height:0;width:100%;object-fit:contain}
+#shot input{display:block;height:48px;max-height:48px;margin-top:4px;font-size:22px}
+/* Computer: fill the window, table on the left, price and buttons on the right. */
+@media (min-width:900px) and (min-height:480px){
+body{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr)}
+body>*{max-width:none;margin:0}
+main{height:100%;padding:10px}
+.line{grid-template-columns:28px minmax(0,1fr) minmax(0,340px) 130px;column-gap:14px;max-height:none;padding:3px 16px;font-size:16px}
+.line.head{font-size:13px}
+.line>.amt{font-size:15px}
+#bar{display:flex;flex-direction:column;justify-content:center;gap:24px;padding:24px}
+#bar>div{width:100%;max-width:none;padding:0}
+#bar>div:first-child{flex-direction:column;align-items:flex-start}
+#total{font-size:56px}
+#bar small{font-size:15px}
+#bar #actions{flex-direction:column;align-items:stretch;gap:10px;margin:0}
+#actions button{flex:none;height:52px}
+body:has(#bar[hidden]) main{grid-column:1/-1}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+}
 </style>
 </head>
 <body>
@@ -59,7 +82,7 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#1e4baf}
 <div class="top"><input id="dno" type="text" placeholder="Design no." aria-label="Design number"><input id="name" type="text" placeholder="Product name" aria-label="Product name"><button id="new">+ New</button></div>
 <div id="sheet">
 <div class="line head"><span id="status" role="status">Item</span><span>Rate</span><span>Amount ₹</span></div>
-<div class="line"><span></span><span class="name">Weight (g)</span><span class="val"><input type="number" min="0" step="any" inputmode="decimal" data-f="wt" aria-label="Casting weight in grams"></span><span></span></div>
+<div class="line"><span></span><span class="name">Weight (g)</span><span class="val"><input type="number" min="0" step="any" inputmode="decimal" data-f="wt" aria-label="Casting weight in grams"></span><span class="amt"><button id="camBtn" type="button" aria-label="Photograph the weighing scale"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button></span></div>
 <div id="rows" style="display:contents"></div>
 <div class="line"><span></span><span class="name">Round off</span><span class="val"><input id="roundAdj" type="text" inputmode="decimal" data-f="roundAdj" aria-label="Round off"></span><span class="amt"><button id="sign" type="button" aria-label="Change plus or minus">+/−</button></span></div>
 </div>
@@ -69,10 +92,22 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#1e4baf}
 <div id="list" style="display:flex;flex-direction:column;gap:4px"></div>
 <div class="row"><button id="export" style="flex:1">Take backup</button><button id="import" style="flex:1">Restore backup</button></div>
 <input id="file" type="file" accept=".json,application/json" hidden>
+<div class="muted" style="text-align:center">Version 11</div>
+<div class="card" id="gh"><strong>GitHub backup</strong><div id="ghState" class="muted" role="status"></div>
+<div id="ghForm" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+<input id="ghRepo" type="text" value="bali-crm-os/costing-backup" aria-label="Private repository" autocapitalize="off" autocorrect="off">
+<input id="ghToken" type="password" placeholder="Paste GitHub token" aria-label="GitHub token" autocomplete="off">
+<button id="ghSave">Connect</button></div>
+<div class="row" style="margin-top:6px"><button id="ghSync" style="flex:1" hidden>Back up now</button><button id="ghChange" hidden>Disconnect</button></div></div>
 </section>
 </main>
 <div id="bar"><div><span>Final Costing<br><small id="detail"></small></span><strong id="total"></strong></div><div id="actions"><button id="save">Save</button><button id="wa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 8c-1 1 0 3 2 5s4 3 5 2l.5-1.2-2.2-1.1-.9 1c-1.2-.5-2.4-1.7-2.9-2.9l1-.9L10.400 7.700z" fill="currentColor" stroke="none"/></svg>Send</button></div></div>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<div id="shot" hidden><img id="shotImg" alt="Weighing scale photo">
+<label>Read the scale and enter weight (g)<input id="shotWt" type="number" min="0" step="any" inputmode="decimal"></label>
+<div class="row"><button id="shotCancel" type="button">Cancel</button><button id="shotOk" type="button" class="on" style="flex:1">Use weight</button></div></div>
 <script src="calc.js"></script>
 <script src="app.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>

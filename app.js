@@ -1,4 +1,4 @@
-const KEY='costing.records.v1', LAST='costing.current.v1', DEF='costing.defaults.v1';
+const KEY='costing.records.v1', SCREEN='costing.screen.v1', LAST='costing.current.v1', DEF='costing.defaults.v1';
 // Everything that stays on the screen for the next costing. Weight, Chhol charge, stone quantity and round off start empty.
 const CARRY=['dno','crate','prate','fit','lat','rate','pack','mpct','margin'];
 const $=id=>document.getElementById(id);
@@ -25,7 +25,8 @@ let records=read(KEY,[]).map(upgrade);
 const copy=o=>JSON.parse(JSON.stringify(o));
 // A new costing starts with every item ticked, so nothing gets forgotten.
 const blank=()=>{const d={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),dno:'',name:'Bali',on:{}};items.forEach(([k])=>d.on[k]=true);fields.forEach(f=>d[f]='');const def=read(DEF,{});if(def.crate===undefined&&def.grate)def.crate=String(def.grate*1000);CARRY.forEach(f=>d[f]=def[f]??'');return d};
-let data=copy(records.find(r=>r.id===read(LAST,null))||blank());
+// The screen is kept separately from History. History changes only when Save is pressed.
+let data=upgrade(copy(read(SCREEN,null)||records.find(r=>r.id===read(LAST,null))||blank()));
 const money=v=>'₹ '+v.toFixed(2);
 const signed=v=>(v<-0.001?'-':'+')+Math.abs(v).toFixed(2);
 const num=(id,label)=>`<input type="number" min="0" step="any" inputmode="decimal" data-f="${id}" aria-label="${label}">`;
@@ -66,18 +67,27 @@ function fill(){
   document.querySelector('[data-f="margin"]').readOnly=false;
   paint();
 }
-function store(){
-  try{localStorage.setItem(KEY,JSON.stringify(records));localStorage.setItem(LAST,JSON.stringify(data.id));return true}
+function keepScreen(){
+  try{localStorage.setItem(SCREEN,JSON.stringify(data));return true}
   catch(e){$('status').textContent='Not saved: check phone storage';return false}
 }
-function save(){
-  paint();
-  const i=records.findIndex(r=>r.id===data.id);
-  const rec={...copy(data),updated:Date.now()};
-  if(i>=0)records.splice(i,1);
-  records.unshift(rec);
-  if(store())$('status').textContent='✓ Saved';
+function store(){
+  try{localStorage.setItem(KEY,JSON.stringify(records))}
+  catch(e){$('status').textContent='Not saved: check phone storage';return false}
+  return keepScreen();
 }
+// Typing only updates the screen.
+function save(){
+  data.dirty=true;paint();
+  if(keepScreen())$('status').textContent='Not saved yet';
+}
+// Save button: put the costing into History.
+function commit(){
+  const rec={...copy(data),updated:Date.now()};delete rec.dirty;
+  records=[rec,...records.filter(r=>r.id!==data.id)];
+  return store();
+}
+const unsavedOk=()=>!data.dirty||confirm('This costing is not saved. Discard it?');
 $('calc').addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.f)data[t.dataset.f]=t.value;
@@ -100,7 +110,7 @@ function remember(){
 function startNew(){
   data=blank();
   // Remember that the new screen is open, so reopening the app never reopens a saved entry.
-  try{localStorage.setItem(LAST,JSON.stringify(data.id))}catch(e){}
+  keepScreen();
   fill();$('status').textContent='New costing';
 }
 // Share: draw the costing as a picture and hand it to the phone's share sheet.
@@ -179,16 +189,30 @@ $('calc').addEventListener('change',e=>{
   const f=e.target.dataset.f;
   if((f==='count'||f==='rate')&&lowStoneRate(data))alert(STONE_ALERT);
 });
-$('new').onclick=()=>{startNew();$('name').focus()};
+// Camera: take a photo of the scale, then enter the figure while looking at it.
+$('camBtn').onclick=()=>$('cam').click();
+$('cam').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  URL.revokeObjectURL($('shotImg').src);$('shotImg').src=URL.createObjectURL(f);
+  $('shotWt').value='';$('shot').hidden=false;e.target.value='';
+};
+$('shotCancel').onclick=()=>$('shot').hidden=true;
+$('shotOk').onclick=()=>{
+  const v=$('shotWt').value;
+  if(!(parseFloat(v)>0)){alert('Enter the weight shown on the scale');return}
+  data.wt=v;document.querySelector('[data-f="wt"]').value=v;$('shot').hidden=true;save();remember();
+};
+$('new').onclick=()=>{if(!unsavedOk())return;startNew();$('name').focus()};
 // Save: store in history, then open a new screen.
 $('save').onclick=()=>{
-  if(!records.some(r=>r.id===data.id)){$('status').textContent='Enter the values first';window.scrollTo(0,0);return}
+  if(!data.dirty&&!data.saved){$('status').textContent='Enter the values first';window.scrollTo(0,0);return}
   if(!ready(data))return;
   const done=`Design ${data.dno} · ${money(calculate(data).total)}`;
   const edited=data.saved, number=data.dno.trim();
   if(!edited&&records.some(r=>r.id!==data.id&&r.saved&&(r.dno||'').trim()===number)&&!confirm('Design '+number+' is already in History. Save another entry?'))return;
   remember();
-  data.saved=true;save();if(!store())return;
+  data.saved=true;if(!commit())return;
+  if(typeof sync==='function')sync();
   startNew();$('status').textContent=(edited?'✓ Updated: ':'✓ Saved: ')+done;
   if(edited){$('search').value='';show(true)}
 };
@@ -200,9 +224,11 @@ function show(hist){
 }
 function history_(){
   const q=$('search').value.trim().toLowerCase();
-  const found=records.filter(r=>`${r.dno||''} ${r.name||''}`.toLowerCase().includes(q));
+  // Older versions saved while typing; hide those unfinished entries.
+  const listed=records.filter(r=>r.saved||(r.dno&&!missing(r).length));
+  const found=listed.filter(r=>`${r.dno||''} ${r.name||''}`.toLowerCase().includes(q));
   $('list').textContent='';
-  if(!found.length)$('list').textContent=records.length?'Nothing found':'No costing saved yet';
+  if(!found.length)$('list').textContent=listed.length?'Nothing found':'No costing saved yet';
   found.forEach(r=>{
     const card=document.createElement('div');card.className='card';
     card.innerHTML='<div class="row"><div style="flex:1;min-width:0"><strong></strong><div class="muted"></div></div><strong></strong></div><div class="row" style="margin-top:8px"><button style="flex:1">Edit</button><button>Image</button><button>Delete</button></div>';
@@ -211,19 +237,21 @@ function history_(){
     card.querySelector('.muted').style.whiteSpace='pre-line';
     card.querySelector('.muted').textContent=[r.name,r.on.cast&&r.wt?'Weight '+r.wt+' g':''].filter(Boolean).join(' · ')+'\n'+new Date(r.updated).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
     price.textContent=missing(r).length?'Incomplete':money(calculate(r).total);
-    open.onclick=()=>{data=upgrade(copy(r));delete data.updated;data.saved=true;fill();store();show(false);$('status').textContent='Editing design '+(data.dno||'')};
+    open.onclick=()=>{if(data.id!==r.id&&!unsavedOk())return;data=upgrade(copy(r));delete data.updated;data.saved=true;delete data.dirty;fill();keepScreen();show(false);$('status').textContent='Editing design '+(data.dno||'')};
     send.onclick=()=>share(upgrade(copy(r)));
     del.onclick=()=>{
       if(!confirm('Delete this costing?'))return;
       records=records.filter(x=>x.id!==r.id);
       if(data.id===r.id){data=blank();fill()}
-      store();history_();
+      store();forget(r.id);history_();
     };
     $('list').appendChild(card);
   });
 }
 $('tabCalc').onclick=()=>show(false);
-$('tabHist').onclick=()=>show(true);
+$('tabHist').onclick=()=>{show(true);if(typeof sync==='function')sync()};
+// Coming back to the app: fetch what the other devices saved.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof sync==='function')sync()});
 $('search').oninput=history_;
 $('export').onclick=()=>{
   const a=document.createElement('a');
@@ -238,7 +266,9 @@ $('file').onchange=async e=>{
     const byId=new Map(records.map(r=>[r.id,r]));
     list.map(upgrade).forEach(r=>{if(!byId.has(r.id)||byId.get(r.id).updated<r.updated)byId.set(r.id,r)});
     records=[...byId.values()].sort((a,b)=>b.updated-a.updated);
-    store();history_();alert('Backup restored');
+    const back=new Set(list.map(r=>r.id));
+    localStorage.setItem(GONE,JSON.stringify(read(GONE,[]).filter(id=>!back.has(id))));
+    store();history_();alert('Backup restored');sync();
   }catch(err){alert('This backup file is not valid')}
   e.target.value='';
 };
