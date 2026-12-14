@@ -7,6 +7,9 @@ function missing(d){
   if(!d.on.margin||(blankValue(d.mpct)&&blankValue(d.margin)))list.push('margin');
   return list;
 }
+// Stone rate rule: up to 30 stones 7 paise, above 30 stones at least 8 paise.
+const stoneRate=count=>parseFloat(count)>30?'0.08':'0.07';
+const lowStoneRate=d=>!!d.on.stone&&parseFloat(d.count)>30&&!blankValue(d.rate)&&parseFloat(d.rate)<0.08;
 function calculate(d){
   const n=v=>Math.max(0,parseFloat(v)||0), on=k=>d.on[k]?1:0;
   // Casting and plating: weight in grams, rate per KG.
@@ -25,4 +28,4 @@ function calculate(d){
   const total=manual?Math.max(0,paise+Math.round(parseFloat(d.roundAdj)*100))/100:auto;
   return {cast,plating,stone,base,margin,round:total-paise/100,autoRound:auto-paise/100,total};
 }
-if(typeof module!=='undefined')module.exports={calculate,missing};
+if(typeof module!=='undefined')module.exports={calculate,missing,stoneRate,lowStoneRate};

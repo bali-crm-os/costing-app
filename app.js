@@ -1,6 +1,6 @@
 const KEY='costing.records.v1', LAST='costing.current.v1', DEF='costing.defaults.v1';
 // Everything that stays on the screen for the next costing. Weight, Chhol charge, stone quantity and round off start empty.
-const CARRY=['dno','name','crate','prate','fit','lat','rate','pack','mpct','margin'];
+const CARRY=['dno','crate','prate','fit','lat','rate','pack','mpct','margin'];
 const $=id=>document.getElementById(id);
 const items=[['cast','Casting charge'],['fit','Fitting charge'],['lat','Latkan charge'],['chol','Chhol charge'],['plate','Plating charge'],['stone','Stone charge'],['pack','Packing charge'],['margin','Margin']];
 const fields=['wt','crate','prate','fit','lat','chol','count','rate','pack','mpct','margin','roundAdj'];
@@ -24,7 +24,7 @@ function upgrade(r){
 let records=read(KEY,[]).map(upgrade);
 const copy=o=>JSON.parse(JSON.stringify(o));
 // A new costing starts with every item ticked, so nothing gets forgotten.
-const blank=()=>{const d={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),dno:'',name:'',on:{}};items.forEach(([k])=>d.on[k]=true);fields.forEach(f=>d[f]='');const def=read(DEF,{});if(def.crate===undefined&&def.grate)def.crate=String(def.grate*1000);CARRY.forEach(f=>d[f]=def[f]??'');return d};
+const blank=()=>{const d={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),dno:'',name:'Bali',on:{}};items.forEach(([k])=>d.on[k]=true);fields.forEach(f=>d[f]='');const def=read(DEF,{});if(def.crate===undefined&&def.grate)def.crate=String(def.grate*1000);CARRY.forEach(f=>d[f]=def[f]??'');return d};
 let data=copy(records.find(r=>r.id===read(LAST,null))||blank());
 const money=v=>'₹ '+v.toFixed(2);
 const signed=v=>(v<-0.001?'-':'+')+Math.abs(v).toFixed(2);
@@ -50,7 +50,7 @@ function paint(){
   $('roundAdj').placeholder=signed(r.autoRound);
   $('save').textContent=data.saved?'Re-save':'Save';
   const todo=missing(data);
-  items.forEach(([k])=>$('card_'+k).classList.toggle('need',todo.includes(k)));
+  items.forEach(([k])=>$('card_'+k).classList.toggle('need',todo.includes(k)||(k==='stone'&&lowStoneRate(data))));
   const amounts={cast:r.cast,plate:r.plating,stone:r.stone};
   ['cast','fit','lat','chol','plate','stone','pack'].forEach(k=>{
     const v=k in amounts?amounts[k]:parseFloat(data[k])||0;
@@ -84,6 +84,10 @@ $('calc').addEventListener('input',e=>{
   else if(t.dataset.on)data.on[t.dataset.on]=t.checked;
   else if(t.id==='name'||t.id==='dno')data[t.id]=t.value;
   else return;
+  // Fill the stone rate from the quantity, unless a different rate was typed.
+  if(t.dataset.f==='count'&&t.value!==''&&['','0.07','0.08'].includes(String(data.rate))){
+    data.rate=stoneRate(t.value);document.querySelector('[data-f="rate"]').value=data.rate;
+  }
   save();
   remember();
 });
@@ -165,20 +169,16 @@ function ready(d){
   if(!d.on.margin)message='Margin must be ticked';
   else if(todo.length)message='Fill or untick: '+items.filter(([k])=>todo.includes(k)).map(([,label])=>label).join(', ');
   else if(!(d.dno||'').trim())message='Enter the design number';
+  else if(lowStoneRate(d))message=STONE_ALERT;
   if(message){$('status').textContent=message;alert(message)}
   return !message;
 }
 $('wa').onclick=()=>whatsapp(data);
-// A web app cannot always close itself; data is already saved as you type.
-$('close').onclick=()=>{
-  if(!confirm('Close the app?'))return;
-  window.close();
-  setTimeout(()=>alert('Your data is saved. To close the app, swipe it away from the recent apps screen.'),400);
-};
-$('sign').onclick=()=>{
-  const now=String(data.roundAdj??'').trim()!==''?parseFloat(data.roundAdj)||0:calculate(data).autoRound;
-  data.roundAdj=(-now).toFixed(2);$('roundAdj').value=data.roundAdj;save();
-};
+const STONE_ALERT='More than 30 stones: the rate should be ₹0.08 (8 paise).';
+$('calc').addEventListener('change',e=>{
+  const f=e.target.dataset.f;
+  if((f==='count'||f==='rate')&&lowStoneRate(data))alert(STONE_ALERT);
+});
 $('new').onclick=()=>{startNew();$('name').focus()};
 // Save: store in history, then open a new screen.
 $('save').onclick=()=>{
