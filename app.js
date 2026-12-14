@@ -1,6 +1,6 @@
 const KEY='costing.records.v1', LAST='costing.current.v1', DEF='costing.defaults.v1';
-// Rates and charges that carry over to the next costing.
-const CARRY=['crate','prate','rate','fit','lat','chol','pack','mpct','margin'];
+// Everything that stays on the screen for the next costing. Weight, Chhol charge, stone quantity and round off start empty.
+const CARRY=['dno','name','crate','prate','fit','lat','rate','pack','mpct','margin'];
 const $=id=>document.getElementById(id);
 const items=[['cast','Casting charge'],['fit','Fitting charge'],['lat','Latkan charge'],['chol','Chhol charge'],['plate','Plating charge'],['stone','Stone charge'],['pack','Packing charge'],['margin','Margin']];
 const fields=['wt','crate','prate','fit','lat','chol','count','rate','pack','mpct','margin','roundAdj'];
@@ -30,16 +30,15 @@ const money=v=>'₹ '+v.toFixed(2);
 const signed=v=>(v<-0.001?'-':'+')+Math.abs(v).toFixed(2);
 const num=(id,label)=>`<input type="number" min="0" step="any" inputmode="decimal" data-f="${id}" aria-label="${label}">`;
 
+// One table: tick | item | rate | amount, the same columns on every line.
 $('rows').innerHTML=items.map(([k,label],i)=>{
-  const tick=`<label class="tick"><input type="checkbox" data-on="${k}">${i+1}. ${label.replace(' charge','')}</label>`;
-  const box=(f,l,cls)=>num(f,l).replace('<input ',`<input class="${cls}" `);
-  const amt=`<strong class="amt" id="${k}Total"></strong>`;
-  let right=box(k,label,'m')+'<span class="amt"></span>';
-  if(k==='cast')right=box('crate','Casting rate per kg','m')+'<span class="unit">/kg</span>'+amt;
-  if(k==='plate')right=box('prate','Plating rate per kg','m')+'<span class="unit">/kg</span>'+amt;
-  if(k==='stone')right=box('count','Stones per pair','s')+'<span>×</span>'+box('rate','Rate per stone','s')+amt;
-  if(k==='margin')right=box('mpct','Margin percent','s')+'<span>%</span><span>₹</span>'+box(k,'Margin amount','m');
-  return `<div class="card" id="card_${k}"><div class="row">${tick}${right}</div></div>`;
+  const short={cast:'Casting /kg',plate:'Plating /kg',stone:'Stone',margin:'Margin %'}[k]||label.replace(' charge','');
+  let val=num(k,label), amt=`<span id="${k}Total"></span>`;
+  if(k==='cast')val=num('crate','Casting rate per kg');
+  if(k==='plate')val=num('prate','Plating rate per kg');
+  if(k==='stone')val=num('count','Stones per pair')+'<span>×</span>'+num('rate','Rate per stone');
+  if(k==='margin'){val=num('mpct','Margin percent');amt=num('margin','Margin amount')}
+  return `<div class="line" id="card_${k}"><input type="checkbox" data-on="${k}" aria-label="${label}"><span class="name">${i+1}. ${short}</span><span class="val">${val}</span><span class="amt">${amt}</span></div>`;
 }).join('');
 
 function paint(){
@@ -52,9 +51,11 @@ function paint(){
   $('save').textContent=data.saved?'Re-save':'Save';
   const todo=missing(data);
   items.forEach(([k])=>$('card_'+k).classList.toggle('need',todo.includes(k)));
-  $('castTotal').textContent=money(r.cast);
-  $('stoneTotal').textContent=money(r.stone);
-  $('plateTotal').textContent=money(r.plating);
+  const amounts={cast:r.cast,plate:r.plating,stone:r.stone};
+  ['cast','fit','lat','chol','plate','stone','pack'].forEach(k=>{
+    const v=k in amounts?amounts[k]:parseFloat(data[k])||0;
+    $(k+'Total').textContent=data.on[k]?v.toFixed(2):'—';
+  });
   $('total').textContent=data.on.margin?money(r.total):'—';
   $('detail').textContent=!data.on.margin?'Tick Margin to see the price':todo.length?'Incomplete: fill or untick the marked items':`Cost ${money(r.base)} · Margin ${money(r.margin)}`;
 }
@@ -84,15 +85,18 @@ $('calc').addEventListener('input',e=>{
   else if(t.id==='name'||t.id==='dno')data[t.id]=t.value;
   else return;
   save();
-  if(CARRY.includes(t.dataset.f))remember(t.dataset.f);
+  remember();
 });
-// Rates and charges: the value typed last stays as the default for every new costing.
-function remember(f){
-  const def=read(DEF,{});def[f]=data[f];
+// The last new costing's values stay as the default. Editing an old entry does not change them.
+function remember(){
+  if(data.saved)return;
+  const def={};CARRY.forEach(f=>def[f]=data[f]);
   try{localStorage.setItem(DEF,JSON.stringify(def))}catch(e){$('status').textContent='Not saved: check phone storage'}
 }
 function startNew(){
   data=blank();
+  // Remember that the new screen is open, so reopening the app never reopens a saved entry.
+  try{localStorage.setItem(LAST,JSON.stringify(data.id))}catch(e){}
   fill();$('status').textContent='New costing';
 }
 // Share: draw the costing as a picture and hand it to the phone's share sheet.
@@ -181,7 +185,9 @@ $('save').onclick=()=>{
   if(!records.some(r=>r.id===data.id)){$('status').textContent='Enter the values first';window.scrollTo(0,0);return}
   if(!ready(data))return;
   const done=`Design ${data.dno} · ${money(calculate(data).total)}`;
-  const edited=data.saved;
+  const edited=data.saved, number=data.dno.trim();
+  if(!edited&&records.some(r=>r.id!==data.id&&r.saved&&(r.dno||'').trim()===number)&&!confirm('Design '+number+' is already in History. Save another entry?'))return;
+  remember();
   data.saved=true;save();if(!store())return;
   startNew();$('status').textContent=(edited?'✓ Updated: ':'✓ Saved: ')+done;
   if(edited){$('search').value='';show(true)}

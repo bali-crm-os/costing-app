@@ -11,36 +11,44 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:#f1f3f6;color:#14181f;font:14px/1.3 system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;touch-action:pan-y}
-main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;width:100%;max-width:520px;margin:0 auto;padding:4px 8px;display:flex;flex-direction:column;gap:4px}
-main>*,section>*,#list>*{flex-shrink:0}
-nav{display:flex;gap:6px}
-#status{min-height:14px;line-height:14px}
-#roundAdj{width:96px}
-button{min-height:36px;border:1px solid #1e4baf;border-radius:8px;background:#fff;color:#1e4baf;font-family:inherit;font-size:14px;font-weight:600;padding:0 10px}
+body{background:#f1f3f6;color:#14181f;font:14px/1.25 system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;touch-action:pan-y}
+body>*{width:100%;max-width:520px;margin-left:auto;margin-right:auto}
+main{flex:1;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:6px;gap:6px}
+main>*,#list>*,#hist>*{flex-shrink:0}
+button{height:40px;border:1px solid #1e4baf;border-radius:6px;background:#fff;color:#1e4baf;font-family:inherit;font-size:14px;font-weight:600;padding:0 8px}
 button.on{background:#1e4baf;color:#fff}
+nav,.row{display:flex;align-items:center;gap:6px}
 nav button{flex:1}
 nav #close{flex:none;width:44px;font-size:18px}
-.card{background:#fff;border:1px solid #d9dee5;border-radius:10px;padding:1px 8px}
-.row{display:flex;align-items:center;gap:6px}
-.card.off{opacity:.5}
-.card.need{border:2px solid #b42318}
-label.tick{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-weight:600;min-height:36px;white-space:nowrap}
-input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#1e4baf}
-input[type=number],input[type=text],input[type=search]{height:34px;min-width:0;border:1px solid #aab4c2;border-radius:8px;padding:0 8px;font:600 16px system-ui,sans-serif;width:96px;text-align:right;background:#fff;color:#14181f}
-input[type=text],input[type=search]{width:100%;text-align:left}
-input[type=number][readonly]{background:#eef1f6}
-.row input.s{width:52px;padding:0 4px}
-.row input.m{width:78px}
-.unit{font-size:12px;color:#4a5463}
-.amt{width:64px;text-align:right;white-space:nowrap}
-#bar{flex:none;background:#14284f;color:#fff;padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
-#bar>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+input[type=number],input[type=text],input[type=search]{width:100%;min-width:0;height:100%;max-height:46px;min-height:32px;margin:0;border:1px solid #aab4c2;border-radius:6px;padding:0 8px;font:600 16px system-ui,sans-serif;text-align:right;background:#fff;color:#14181f}
+input[type=search]{text-align:left;height:40px}
+input[readonly]{background:#eef1f6!important}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 76px;gap:6px}
+.top input[type=text]{height:40px;text-align:left}
+#calc{flex:1 0 auto;display:flex;flex-direction:column;gap:6px}
+#sheet{flex:1;display:flex;flex-direction:column;background:#fff;border:1px solid #c5ccd6;border-radius:8px;overflow:hidden}
+.line{flex:1 0 38px;max-height:64px;display:grid;grid-template-columns:22px minmax(0,1fr) 128px 76px;column-gap:6px;align-items:center;padding:3px 6px;border-top:1px solid #dde2e9}
+.line.head{flex:0 0 24px;border-top:0;background:#e4ecfb;font-size:12px;font-weight:700;color:#14284f}
+.line.head span:first-child{grid-column:1/3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.line.head span:nth-child(2){text-align:center}
+.line.head span:last-child{text-align:right}
+.line>.name{font-weight:600;white-space:nowrap;overflow:hidden}
+.line>.val{height:100%;display:flex;align-items:center;gap:4px;min-width:0}
+.line>.amt{text-align:right;font-weight:700;white-space:nowrap;font-size:13px;height:100%;display:flex;align-items:center;justify-content:flex-end}
+.line>.amt input[type=number]{padding:0 4px;font-size:14px}
+.line>.amt button{width:100%;height:100%;max-height:46px;min-height:32px}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#1e4baf}
+.off>.name,.off>.val,.off>.amt{opacity:.4}
+.need{background:#fdecea;box-shadow:inset 4px 0 0 #b42318}
+.card{background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:8px 10px}
+#list{display:flex;flex-direction:column;gap:6px}
+#bar{flex:none;max-width:none;background:#14284f;color:#fff;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#bar>div{max-width:508px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 4px}
 #total{font-size:28px;white-space:nowrap}
-#bar #actions{gap:8px;margin-top:6px}
-#actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#14284f;border-color:#fff;font-weight:700}
-#actions #wa{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
 #bar small{color:#c7d2ea}
+#bar #actions{margin-top:4px;padding:0}
+#actions button{flex:1;height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border-color:#fff;color:#14284f;font-weight:700}
+#actions #wa{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
 .muted{color:#4a5463;font-size:12px}
 [hidden]{display:none!important}
 </style>
@@ -48,12 +56,14 @@ input[type=number][readonly]{background:#eef1f6}
 <body>
 <main>
 <nav><button id="tabCalc" class="on">Costing</button><button id="tabHist">History</button><button id="close" aria-label="Close app">✕</button></nav>
-<section id="calc" style="display:flex;flex-direction:column;gap:4px">
-<div class="row"><input id="dno" type="text" placeholder="Design no." aria-label="Design number"><input id="name" type="text" placeholder="Product name" aria-label="Product name"><button id="new" style="flex:none">+ New</button></div>
-<div id="status" class="muted" role="status">Saves automatically as you type</div>
-<div class="card"><div class="row"><strong style="flex:1;min-height:36px;display:flex;align-items:center">Casting weight</strong><input type="number" min="0" step="any" inputmode="decimal" data-f="wt" aria-label="Casting weight in grams"><span class="unit">grams</span></div></div>
-<div id="rows" style="display:flex;flex-direction:column;gap:4px"></div>
-<div class="card"><div class="row"><strong style="flex:1;min-height:36px;display:flex;align-items:center">Round off</strong><button id="sign" type="button" aria-label="Change plus or minus">+/−</button><input id="roundAdj" type="text" inputmode="decimal" data-f="roundAdj" aria-label="Round off"><span class="unit">₹</span></div></div>
+<section id="calc">
+<div class="top"><input id="dno" type="text" placeholder="Design no." aria-label="Design number"><input id="name" type="text" placeholder="Product name" aria-label="Product name"><button id="new">+ New</button></div>
+<div id="sheet">
+<div class="line head"><span id="status" role="status">Item</span><span>Rate</span><span>Amount ₹</span></div>
+<div class="line"><span></span><span class="name">Weight (g)</span><span class="val"><input type="number" min="0" step="any" inputmode="decimal" data-f="wt" aria-label="Casting weight in grams"></span><span></span></div>
+<div id="rows" style="display:contents"></div>
+<div class="line"><span></span><span class="name">Round off</span><span class="val"><input id="roundAdj" type="text" inputmode="decimal" data-f="roundAdj" aria-label="Round off"></span><span class="amt"><button id="sign" type="button" aria-label="Change plus or minus">+/−</button></span></div>
+</div>
 </section>
 <section id="hist" hidden style="display:flex;flex-direction:column;gap:4px">
 <input id="search" type="search" placeholder="Search design number or name" aria-label="Search">
