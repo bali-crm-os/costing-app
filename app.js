@@ -352,5 +352,23 @@ if(matchMedia('(pointer:fine)').matches){
   };
 }
 fill();ownerView();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+// Updates: a new version installs by itself; the page reloads once it takes over. The Update button forces it.
+if('serviceWorker' in navigator){
+  const had=!!navigator.serviceWorker.controller;let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||reloading||data.dirty)return;reloading=true;location.reload()});
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  });
+}
+$('refresh').onclick=async()=>{
+  if(data.dirty&&!confirm('Your unsaved entry stays on the screen. Update the app now?'))return;
+  $('refresh').textContent='…';
+  try{
+    if(typeof sync==='function')await Promise.race([sync(),new Promise(r=>setTimeout(r,4000))]);
+    const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));
+    for(const k of await caches.keys())if(k.startsWith('costing-'))await caches.delete(k);
+  }catch(e){}
+  location.reload();
+};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
