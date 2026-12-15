@@ -312,6 +312,15 @@ $('file').onchange=async e=>{
   }catch(err){alert('This backup file is not valid')}
   e.target.value='';
 };
+// Close button: computer only (a phone closes apps by swiping). A browser tab may refuse to close itself.
+if(matchMedia('(pointer:fine)').matches){
+  $('quit').hidden=false;
+  $('quit').onclick=()=>{
+    if(!unsavedOk())return;
+    window.close();
+    setTimeout(()=>{$('status').textContent='Browser did not allow closing. Press Ctrl + W to close this tab';alert('Your browser did not allow closing from here.\nPress Ctrl + W to close this tab.')},400);
+  };
+}
 fill();ownerView();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
