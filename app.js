@@ -83,7 +83,7 @@ function save(){
 }
 // Save button: put the costing into History.
 function commit(){
-  const rec={...copy(data),updated:Date.now()};delete rec.dirty;
+  const rec={...copy(data),updated:Date.now()};delete rec.dirty;delete rec.appr;
   records=[rec,...records.filter(r=>r.id!==data.id)];
   return store();
 }
@@ -113,21 +113,6 @@ function startNew(){
   keepScreen();
   fill();$('status').textContent='New costing';
 }
-// WhatsApp opens directly with the costing written as a message; the user picks the chat.
-function whatsapp(d){
-  if(!ready(d))return;
-  const r=calculate(d), out=[`*Design ${d.dno}*`+(d.name?' - '+d.name:'')];
-  if(String(d.wt).trim()!=='')out.push(`Weight: ${d.wt} g`);
-  items.forEach(([k,label])=>{
-    if(!d.on[k]||k==='margin')return;
-    const v=k==='cast'?r.cast:k==='plate'?r.plating:k==='stone'?r.stone:parseFloat(d[k])||0;
-    out.push(`${label}: ${money(v)}`);
-  });
-  out.push(`Margin: ${money(r.margin)}`);
-  if(Math.abs(r.round)>0.001)out.push(`Round off: ${signed(r.round)}`);
-  out.push(`*Final Costing: ${money(r.total)}*`);
-  window.open('https://wa.me/?text='+encodeURIComponent(out.join('\n')),'_blank');
-}
 // Complete means: design number, Margin ticked and every ticked item filled.
 function ready(d){
   const todo=missing(d);
@@ -139,7 +124,22 @@ function ready(d){
   if(message){$('status').textContent=message;alert(message)}
   return !message;
 }
-$('wa').onclick=()=>whatsapp(data);
+// Approval: only the owner's device (unlocked with the owner PIN) can approve. Saving an entry again removes its approval.
+const OWNER='costing.owner.v1', PIN='costing.pin.v1';
+const isOwner=()=>localStorage.getItem(OWNER)==='1';
+const hash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bali-costing:'+p)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function approve(r){
+  if(!isOwner())return;
+  if(r.appr){if(!confirm('Remove the approval of design '+(r.dno||'')+'?'))return;delete r.appr}
+  else{
+    if(!confirm('Approve design '+r.dno+' at '+money(calculate(r).total)+'?'))return;
+    r.appr=Date.now();
+  }
+  r.updated=Date.now();
+  if(!store())return;
+  history_();
+  if(typeof syncAfterSave==='function')syncAfterSave((r.appr?'✓ Approved: Design ':'Approval removed: Design ')+r.dno);
+}
 const STONE_ALERT='More than 30 stones: the rate should be ₹0.08 (8 paise).';
 $('calc').addEventListener('change',e=>{
   const f=e.target.dataset.f;
@@ -216,6 +216,7 @@ $('save').onclick=()=>{
   if(!ready(data))return;
   const done=`Design ${data.dno} · ${money(calculate(data).total)}`;
   const edited=data.saved, number=data.dno.trim();
+  if(edited&&data.appr&&!confirm('This entry is approved. Saving changes will remove the approval. Continue?'))return;
   if(!edited&&records.some(r=>r.id!==data.id&&r.saved&&(r.dno||'').trim()===number)&&!confirm('Design '+number+' is already in History. Save another entry?'))return;
   remember();
   data.saved=true;if(!commit())return;
@@ -233,14 +234,17 @@ function history_(){
   const q=$('search').value.trim().toLowerCase();
   // Older versions saved while typing; hide those unfinished entries.
   const listed=records.filter(r=>r.saved||(r.dno&&!missing(r).length));
-  const found=listed.filter(r=>`${r.dno||''} ${r.name||''}`.toLowerCase().includes(q));
+  const pend=$('pending').classList.contains('on');
+  const found=listed.filter(r=>`${r.dno||''} ${r.name||''}`.toLowerCase().includes(q)&&(!pend||!r.appr));
   $('list').textContent='';
   if(!found.length)$('list').textContent=listed.length?'Nothing found':'No costing saved yet';
   found.forEach(r=>{
     const card=document.createElement('div');card.className='card';
     card.innerHTML='<div class="row"><div style="flex:1;min-width:0"><strong></strong><div class="muted"></div></div><strong></strong></div><div class="row" style="margin-top:8px"><button style="flex:1">Edit</button><button>Delete</button></div>';
     const [name,price]=card.querySelectorAll('strong'),[open,del]=card.querySelectorAll('button');
-    name.textContent=r.dno?'Design '+r.dno:'No design number';
+    if(isOwner()){const ok=document.createElement('button');ok.className='okb'+(r.appr?' done':'');ok.textContent=r.appr?'Undo':'✓ Approve';ok.onclick=()=>approve(r);del.before(ok)}
+    name.textContent=(r.dno?'Design '+r.dno:'No design number');
+    const tag=document.createElement('span');tag.className='tag '+(r.appr?'yes':'no');tag.textContent=r.appr?'✓ Approved':'✗ Not approved';name.after(tag);
     card.querySelector('.muted').style.whiteSpace='pre-line';
     card.querySelector('.muted').textContent=[r.name,r.on.cast&&r.wt?'Weight '+r.wt+' g':''].filter(Boolean).join(' · ')+'\n'+new Date(r.updated).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
     price.textContent=missing(r).length?'Incomplete':money(calculate(r).total);
@@ -251,6 +255,7 @@ function history_(){
     card.querySelector('.row').prepend(thumb);
     if(r.photo)photoData(r.photo).then(pic=>{if(!pic)return;const img=new Image();img.alt='';img.src=pic;thumb.replaceChildren(img)}).catch(()=>{});
     del.onclick=()=>{
+      if(r.appr&&!isOwner()){alert('This entry is approved. Only the owner can delete it.');return}
       if(!confirm('Delete this costing?'))return;
       if(r.photo)photoTx('readwrite',s=>s.delete(r.photo)).catch(()=>{});
       records=records.filter(x=>x.id!==r.id);
@@ -265,6 +270,24 @@ $('tabHist').onclick=()=>{show(true);if(typeof sync==='function')sync()};
 // Coming back to the app: fetch what the other devices saved.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof sync==='function')sync()});
 $('search').oninput=history_;
+$('pending').onclick=()=>{$('pending').classList.toggle('on');history_()};
+// Owner mode: the PIN hash is shared through the backup so every device asks for the same PIN.
+function ownerView(){
+  const on=isOwner(), has=!!localStorage.getItem(PIN);
+  $('ownForm').hidden=on;$('ownOff').hidden=!on;
+  $('ownState').textContent=on?'Owner mode is ON on this device':has?'Enter the owner PIN to approve costings':'Set an owner PIN (4 to 8 digits)';
+  $('ownGo').textContent=has?'Unlock':'Set PIN';
+  if(!$('hist').hidden)history_();
+}
+$('ownGo').onclick=async()=>{
+  const p=$('ownPin').value.trim();
+  if(!/^\d{4,8}$/.test(p)){$('ownState').textContent='PIN must be 4 to 8 digits';return}
+  const h=await hash(p), have=localStorage.getItem(PIN);
+  if(have&&have!==h){$('ownState').textContent='Wrong PIN';return}
+  if(!have){localStorage.setItem(PIN,h);if(typeof sync==='function')sync()}
+  localStorage.setItem(OWNER,'1');$('ownPin').value='';ownerView();
+};
+$('ownOff').onclick=()=>{localStorage.removeItem(OWNER);ownerView()};
 $('export').onclick=async()=>{
   const photos={};
   for(const r of records)if(r.photo){const p=await photoData(r.photo).catch(()=>null);if(p)photos[r.photo]=p}
@@ -289,6 +312,6 @@ $('file').onchange=async e=>{
   }catch(err){alert('This backup file is not valid')}
   e.target.value='';
 };
-fill();
+fill();ownerView();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();

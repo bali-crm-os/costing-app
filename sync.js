@@ -38,7 +38,7 @@ async function syncOnce(c){
     const meta=await res.json();sha=meta.sha;
     const raw=await api(c,'/contents/'+FILE,{},'application/vnd.github.raw+json');if(!raw.ok)fail(raw);
     remote=await raw.json();
-    remote.raw={records:remote.records,deleted:remote.deleted};
+    remote.raw={records:remote.records,deleted:remote.deleted,pin:remote.pin};
     remote=JSON.parse(JSON.stringify(remote));
     if(!Array.isArray(remote.records))throw new Error('history.json on GitHub is not valid');
   }else if(res.status!==404)fail(res);
@@ -49,10 +49,13 @@ async function syncOnce(c){
   records=[...byId.values()].filter(r=>!gone.has(r.id)).sort((a,b)=>b.updated-a.updated);
   localStorage.setItem(KEY,JSON.stringify(records));
   localStorage.setItem(GONE,JSON.stringify([...gone]));
+  // The owner PIN that was set first stays; every device uses it.
+  const pin=remote.pin||localStorage.getItem(PIN)||undefined;
+  if(pin&&localStorage.getItem(PIN)!==pin){localStorage.setItem(PIN,pin);if(typeof ownerView==='function')ownerView()}
   await uploadPhotos(c);
-  const next=JSON.stringify({records,deleted:[...gone]});
+  const next=JSON.stringify({records,deleted:[...gone],pin});
   // Nothing new: don't write, so GitHub is not filled with identical commits.
-  if(sha&&next===JSON.stringify(remote.raw))return {ok:true};
+  if(sha&&next===JSON.stringify({records:remote.raw.records,deleted:remote.raw.deleted,pin:remote.raw.pin}))return {ok:true};
   const body={message:'Costing backup '+new Date().toISOString(),content:toBase64(next)};
   if(sha)body.sha=sha;
   return api(c,'/contents/'+FILE,{method:'PUT',body:JSON.stringify(body)});

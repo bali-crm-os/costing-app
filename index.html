@@ -49,7 +49,11 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:#1e4baf}
 #bar small{color:#c7d2ea}
 #bar #actions{margin-top:4px;padding:0}
 #actions button{flex:1;height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border-color:#fff;color:#14284f;font-weight:700}
-#actions #wa{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
+.okb{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
+.okb.done{background:#fff;color:#0b6b3a}
+.tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:10px;font-size:11px;font-weight:700;color:#fff}
+.tag.yes{background:#0b6b3a}.tag.no{background:#c62828}
+#pending.on{background:#c62828;border-color:#c62828;color:#fff}
 .muted{color:#4a5463;font-size:12px}
 [hidden]{display:none!important}
 #shot{position:fixed;inset:0;z-index:5;max-width:none;background:#14181f;color:#fff;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
@@ -91,11 +95,12 @@ body:has(#bar[hidden]) main{grid-column:1/-1}
 </div>
 </section>
 <section id="hist" hidden style="display:flex;flex-direction:column;gap:4px">
-<input id="search" type="search" placeholder="Search design number or name" aria-label="Search">
+<div class="row"><input id="search" type="search" placeholder="Search design number or name" aria-label="Search" style="flex:1;min-width:0"><button id="pending">Pending</button></div>
 <div id="list" style="display:flex;flex-direction:column;gap:4px"></div>
 <div class="row"><button id="export" style="flex:1">Take backup</button><button id="import" style="flex:1">Restore backup</button></div>
 <input id="file" type="file" accept=".json,application/json" hidden>
-<div class="muted" style="text-align:center">Version 13</div>
+<div class="muted" style="text-align:center">Version 14</div>
+<div class="card" id="own"><strong>Owner approval</strong><div id="ownState" class="muted" role="status"></div><div id="ownForm" class="row" style="margin-top:6px"><input id="ownPin" type="password" inputmode="numeric" placeholder="Owner PIN" aria-label="Owner PIN" autocomplete="off" style="flex:1;min-width:0"><button id="ownGo">Unlock</button></div><button id="ownOff" hidden style="margin-top:6px">Lock owner mode</button></div>
 <div class="card" id="gh"><strong>GitHub backup</strong><div id="ghState" class="muted" role="status"></div>
 <div id="ghForm" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
 <input id="ghRepo" type="text" value="bali-crm-os/costing-backup" aria-label="Private repository" autocapitalize="off" autocorrect="off">
@@ -104,7 +109,7 @@ body:has(#bar[hidden]) main{grid-column:1/-1}
 <div class="row" style="margin-top:6px"><button id="ghSync" style="flex:1" hidden>Back up now</button><button id="ghChange" hidden>Disconnect</button></div></div>
 </section>
 </main>
-<div id="bar"><div><span>Final Costing<br><small id="detail"></small></span><strong id="total"></strong></div><div id="actions"><button id="save">Save</button><button id="wa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 8c-1 1 0 3 2 5s4 3 5 2l.5-1.2-2.2-1.1-.9 1c-1.2-.5-2.4-1.7-2.9-2.9l1-.9L10.400 7.700z" fill="currentColor" stroke="none"/></svg>Send</button></div></div>
+<div id="bar"><div><span>Final Costing<br><small id="detail"></small></span><strong id="total"></strong></div><div id="actions"><button id="save">Save</button></div></div>
 <input id="cam" type="file" accept="image/*" capture="environment" hidden>
 <div id="shot" hidden><img id="shotImg" alt="Product photo">
 <div class="row"><button id="shotClose" type="button" style="flex:1">Close</button><button id="shotShare" type="button" style="flex:1">Share</button><button id="shotRetake" type="button">Retake</button><button id="shotRemove" type="button">Remove</button></div></div>
