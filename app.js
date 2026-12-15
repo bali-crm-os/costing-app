@@ -128,11 +128,41 @@ function ready(d){
 const OWNER='costing.owner.v1', PIN='costing.pin.v1';
 const isOwner=()=>localStorage.getItem(OWNER)==='1';
 const hash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bali-costing:'+p)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-function approve(r){
+// Review sheet: every detail of one entry on one screen, with the Approve button at the bottom.
+let revId=null;
+function review(r){
+  revId=r.id;const c=calculate(r), rows=[];
+  const add=(k,label,detail,v)=>rows.push(`<tr class="${r.on[k]?'':'off'}"><td>${label}<br><small>${r.on[k]?detail:'Not included'}</small></td><td>${r.on[k]?money(v):'—'}</td></tr>`);
+  add('cast','Casting',`${r.wt||0} g × ₹ ${r.crate||0}/kg`,c.cast);
+  add('fit','Fitting','',parseFloat(r.fit)||0);
+  add('lat','Latkan','',parseFloat(r.lat)||0);
+  add('chol','Chhol','',parseFloat(r.chol)||0);
+  add('plate','Plating',`${r.wt||0} g × ₹ ${r.prate||0}/kg`,c.plating);
+  add('stone','Stone',`${r.count||0} × ₹ ${r.rate||0}`,c.stone);
+  add('pack','Packing','',parseFloat(r.pack)||0);
+  add('margin','Margin',String(r.mpct).trim()!==''?r.mpct+' %':'Fixed amount',c.margin);
+  if(Math.abs(c.round)>0.001)rows.push(`<tr><td>Round off</td><td>${signed(c.round)}</td></tr>`);
+  rows.push(`<tr class="tot"><td>Final Costing</td><td>${money(c.total)}</td></tr>`);
+  const esc=s=>String(s??'').replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+  $('revBody').innerHTML=`<div class="pic"><div style="font-size:20px;font-weight:800">Design ${esc(r.dno)} <span class="tag ${r.appr?'yes':'no'}">${r.appr?'✓ Approved':'✗ Not approved'}</span></div><div class="muted">${esc(r.name)} · Weight ${esc(r.wt)} g</div><div id="revPic"></div></div><div class="tbl"><table>${rows.join('')}</table></div>`;
+  if(r.photo)photoData(r.photo).then(p=>{if(p&&revId===r.id){const i=new Image();i.src=p;i.alt='';$('revPic').append(i)}}).catch(()=>{});
+  $('revOk').hidden=!isOwner();$('revOk').textContent=r.appr?'Remove approval':'✓ Approve';$('revOk').classList.toggle('done',!!r.appr);
+  $('rev').hidden=false;
+}
+const closeReview=()=>{$('rev').hidden=true;revId=null};
+$('revClose').onclick=closeReview;
+$('revEdit').onclick=()=>{const r=records.find(x=>x.id===revId);closeReview();if(!r)return;if(data.id!==r.id&&!unsavedOk())return;data=upgrade(copy(r));delete data.updated;data.saved=true;delete data.dirty;fill();keepScreen();show(false);$('status').textContent='Editing design '+(data.dno||'')};
+$('revOk').onclick=()=>{
+  const r=records.find(x=>x.id===revId);if(!r)return;
+  const next=r.appr?null:records.filter(x=>x.id!==r.id&&!x.appr&&(x.saved||x.dno)).map(x=>x.id)[0];
+  approve(r,true);
+  const n=next&&records.find(x=>x.id===next);
+  if(n&&confirm('Approved. Check the next pending entry (Design '+n.dno+')?'))review(n);else closeReview();
+};
+function approve(r,quiet){
   if(!isOwner())return;
   if(r.appr){if(!confirm('Remove the approval of design '+(r.dno||'')+'?'))return;delete r.appr}
   else{
-    if(!confirm('Approve design '+r.dno+' at '+money(calculate(r).total)+'?'))return;
     r.appr=Date.now();
   }
   r.updated=Date.now();
@@ -242,7 +272,7 @@ function history_(){
     const card=document.createElement('div');card.className='card';
     card.innerHTML='<div class="row"><div style="flex:1;min-width:0"><strong></strong><div class="muted"></div></div><strong></strong></div><div class="row" style="margin-top:8px"><button style="flex:1">Edit</button><button>Delete</button></div>';
     const [name,price]=card.querySelectorAll('strong'),[open,del]=card.querySelectorAll('button');
-    if(isOwner()){const ok=document.createElement('button');ok.className='okb'+(r.appr?' done':'');ok.textContent=r.appr?'Undo':'✓ Approve';ok.onclick=()=>approve(r);del.before(ok)}
+    if(isOwner()){const ok=document.createElement('button');ok.className='okb'+(r.appr?' done':'');ok.textContent=r.appr?'✓ View':'Check';ok.onclick=()=>review(r);del.before(ok)}
     name.textContent=(r.dno?'Design '+r.dno:'No design number');
     const tag=document.createElement('span');tag.className='tag '+(r.appr?'yes':'no');tag.textContent=r.appr?'✓ Approved':'✗ Not approved';name.after(tag);
     card.querySelector('.muted').style.whiteSpace='pre-line';
