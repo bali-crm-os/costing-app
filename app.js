@@ -46,8 +46,9 @@ function paint(){
   const r=calculate(data);
   items.forEach(([k])=>$('card_'+k).classList.toggle('off',!data.on[k]));
   const amount=document.querySelector('[data-f="margin"]'), auto=String(data.mpct).trim()!=='';
-  if(auto){amount.value=r.margin.toFixed(2)}else if(amount.readOnly){amount.value=data.margin}
-  amount.readOnly=auto;
+  // The rupee box is always editable: typing there switches to a fixed amount (the % box is cleared).
+  if(document.activeElement!==amount)amount.value=auto?r.margin.toFixed(2):data.margin;
+  amount.readOnly=false;
   $('roundAdj').placeholder=signed(r.autoRound);
   $('save').textContent=data.saved?'Re-save':'Save';
   const todo=missing(data);
@@ -90,7 +91,12 @@ function commit(){
 const unsavedOk=()=>!data.dirty||confirm('This costing is not saved. Discard it?');
 $('calc').addEventListener('input',e=>{
   const t=e.target;
-  if(t.dataset.f)data[t.dataset.f]=t.value;
+  if(t.dataset.f){
+    data[t.dataset.f]=t.value;
+    const mp=document.querySelector('[data-f="mpct"]'), ma=document.querySelector('[data-f="margin"]');
+    if(t.dataset.f==='margin'&&t.value!==''){data.mpct='';mp.value=''}
+    if(t.dataset.f==='mpct'){data.margin=t.value!==''?'':(ma.value||'')}
+  }
   else if(t.dataset.on)data.on[t.dataset.on]=t.checked;
   else if(t.id==='name'||t.id==='dno')data[t.id]=t.value;
   else return;
@@ -362,7 +368,7 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(reg=>{
     reg.update().catch(()=>{});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
-  });
+  }).catch(()=>{});
 }
 $('refresh').onclick=async()=>{
   if(data.dirty&&!confirm('Your unsaved entry stays on the screen. Update the app now?'))return;
