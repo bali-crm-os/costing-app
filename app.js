@@ -1,6 +1,6 @@
 const KEY='costing.records.v1', SCREEN='costing.screen.v1', LAST='costing.current.v1', DEF='costing.defaults.v1';
-// Everything that stays on the screen for the next costing. Weight, Chhol charge, stone quantity and round off start empty.
-const CARRY=['dno','crate','prate','fit','lat','rate','pack','mpct','margin'];
+// Stays on the screen for the next costing. Blank again: design number, weight, casting rate, latkan, Chhol charge, stone quantity and round off.
+const CARRY=['prate','fit','rate','pack','mpct','margin'];
 const $=id=>document.getElementById(id);
 const items=[['cast','Casting charge'],['fit','Fitting charge'],['lat','Latkan charge'],['chol','Chhol charge'],['plate','Plating charge'],['stone','Stone charge'],['pack','Packing charge'],['margin','Margin']];
 const fields=['wt','crate','prate','fit','lat','chol','count','rate','pack','mpct','margin','roundAdj'];
