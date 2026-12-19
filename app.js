@@ -157,7 +157,7 @@ function review(r){
 }
 const closeReview=()=>{$('rev').hidden=true;revId=null};
 $('revClose').onclick=closeReview;
-$('revEdit').onclick=()=>{const r=records.find(x=>x.id===revId);if(r&&r.appr&&!isOwner()){alert('This design is approved. Only the owner can edit it.');return}closeReview();if(!r)return;if(data.id!==r.id&&!unsavedOk())return;data=upgrade(copy(r));delete data.updated;data.saved=true;delete data.dirty;fill();keepScreen();show(false);$('status').textContent='Editing design '+(data.dno||'')};
+$('revEdit').onclick=()=>{const r=records.find(x=>x.id===revId);closeReview();if(!r)return;if(data.id!==r.id&&!unsavedOk())return;data=upgrade(copy(r));delete data.updated;data.saved=true;delete data.dirty;fill();keepScreen();show(false);$('status').textContent='Editing design '+(data.dno||'')};
 $('revOk').onclick=()=>{
   const r=records.find(x=>x.id===revId);if(!r)return;
   const next=r.appr?null:records.filter(x=>x.id!==r.id&&!x.appr&&(x.saved||x.dno)).map(x=>x.id)[0];
@@ -252,8 +252,6 @@ $('save').onclick=()=>{
   if(!ready(data))return;
   const done=`Design ${data.dno} · ${money(calculate(data).total)}`;
   const edited=data.saved, number=data.dno.trim();
-  const stored=records.find(x=>x.id===data.id);
-  if(edited&&stored&&stored.appr&&!isOwner()){alert('This design was approved. Only the owner can change it.');return}
   if(edited&&data.appr&&!confirm('This entry is approved. Saving changes will remove the approval. Continue?'))return;
   if(!edited&&records.some(r=>r.id!==data.id&&r.saved&&(r.dno||'').trim()===number)&&!confirm('Design '+number+' is already in History. Save another entry?'))return;
   remember();
@@ -287,7 +285,7 @@ function history_(){
     card.querySelector('.muted').style.whiteSpace='pre-line';
     card.querySelector('.muted').textContent=[r.name,r.on.cast&&r.wt?'Weight '+r.wt+' g':''].filter(Boolean).join(' · ')+'\n'+new Date(r.updated).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
     price.textContent=missing(r).length?'Incomplete':money(calculate(r).total);
-    open.onclick=()=>{if(r.appr&&!isOwner()){alert('This design is approved. Only the owner can edit it.');return}if(data.id!==r.id&&!unsavedOk())return;data=upgrade(copy(r));delete data.updated;data.saved=true;delete data.dirty;fill();keepScreen();show(false);$('status').textContent='Editing design '+(data.dno||'')};
+    open.onclick=()=>{if(data.id!==r.id&&!unsavedOk())return;data=upgrade(copy(r));delete data.updated;data.saved=true;delete data.dirty;fill();keepScreen();show(false);$('status').textContent='Editing design '+(data.dno||'')};
     const thumb=document.createElement('button');thumb.className='thumb';thumb.type='button';
     thumb.setAttribute('aria-label','Show photo');thumb.textContent=r.photo?'Photo':'No photo';thumb.disabled=!r.photo;
     thumb.onclick=()=>view(r,false);
